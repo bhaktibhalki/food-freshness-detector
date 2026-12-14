@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Food Freshness Detector</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 12px; background: #f4f6f8; color: #222; }
+    h1 { text-align: center; }
+    .cards { display: flex; gap: 12px; flex-wrap: wrap; }
+    .card { flex: 1; min-width: 150px; background: #fff; padding: 14px; border-radius: 8px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+    .card .value { font-size: 26px; font-weight: bold; }
+    #status.fresh { color: #1a8f3c; } #status.spoiled { color: #c62828; }
+    #alert { display: none; background: #c62828; color: #fff; padding: 12px; border-radius: 8px; margin: 12px 0; text-align: center; font-weight: bold; }
+    canvas { background: #fff; border-radius: 8px; padding: 8px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Real-Time Food Freshness Detector</h1>
+  <div id="alert">ALERT: food is likely spoiling. Check it now.</div>
+  <div class="cards">
+    <div class="card"><div>Status</div><div class="value" id="status">-</div></div>
+    <div class="card"><div>Spoiled probability</div><div class="value" id="prob">-</div></div>
+    <div class="card"><div>Gas (MQ135)</div><div class="value" id="gas">-</div></div>
+    <div class="card"><div>Temperature (C)</div><div class="value" id="temp">-</div></div>
+    <div class="card"><div>Humidity (%)</div><div class="value" id="hum">-</div></div>
+  </div>
+  <canvas id="chart" height="110"></canvas>
+
+  <script>
+    const chart = new Chart(document.getElementById("chart"), {
+      type: "line",
+      data: { labels: [], datasets: [{ label: "Gas reading", data: [], borderColor: "#2a7f8e", tension: 0.3 }] },
+      options: { animation: false }
+    });
+
+    async function refresh() {
+      try {
+        const res = await fetch("/api/history");
+        const data = await res.json();
+        if (!data.length) return;
+        const last = data[data.length - 1];
+        const status = document.getElementById("status");
+        status.textContent = last.label;
+        status.className = "value " + last.label;
+        document.getElementById("prob").textContent = (last.spoiled_probability * 100).toFixed(0) + "%";
+        document.getElementById("gas").textContent = last.gas;
+        document.getElementById("temp").textContent = last.temperature;
+        document.getElementById("hum").textContent = last.humidity;
+        document.getElementById("alert").style.display = last.alert ? "block" : "none";
+        chart.data.labels = data.map(d => d.time);
+        chart.data.datasets[0].data = data.map(d => d.gas);
+        chart.update();
+      } catch (e) { console.log(e); }
+    }
+    setInterval(refresh, 2000);
+    refresh();
+  </script>
+</body>
+</html>
